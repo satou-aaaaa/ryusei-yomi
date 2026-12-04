@@ -53,7 +53,8 @@ const SRC_RE = /^https:\/\/(www\.nao\.ac\.jp\/(astro\/basic\/major-meteor-shower
       if ([P.q, P.media, ...P.opts].some((x) => typeof x !== "string" || !x || /undefined|NaN|null|\$\{|＠/.test(x))) why.push("中身が空");
       if (ANS[k.id] !== undefined) {
         if (P.opts.some((o) => !TERMS.includes(o))) why.push("流星群6つの名前でない選び肢");
-        if (P.src.some((x) => !SRCOK[P.ans].some((s) => x[1].includes(s)))) why.push("その流星群を書いていない出典");
+        if (k.src.some((s) => !SRCOK[P.ans].some((x) => G.SRC[s][1].includes(x)))) why.push("その流星群を書いていない出典");
+        if (P.grp && (G.GSRC[P.grp] || []).some((s) => !P.src.includes(G.SRC[s]))) why.push("2段目のわけの出典が出ない");
         if (P.ans !== ANS[k.id]) why.push("答えが出典のページとちがう");
         if (P.grp !== WHY[k.id]) why.push("2段目のわけが表とちがう");
         if (CLUE[k.id] && !P.q.includes(CLUE[k.id])) why.push("問いに手がかりが無い");
@@ -123,8 +124,8 @@ check("乱数は sort の比較の中で引かない（ブラウザで引く回�
 { const inl = html.split("<script>").slice(1).map((x) => x.split("</" + "script>")[0]).join("\n"); // index.html の中の script も見る（nemuri-kotsu#1 で行の途中に // を入れて画面が動かなくなった）
   check("一行の式の途中にコメント // を足さない（行の残りが消える。rosen-hitofude 2026-11-04・nemuri-kotsu#1）", !/;\s*\/\/[^\n]*;\s*\w/.test((gen + "\n" + inl).split("\n").filter((l) => !l.trim().startsWith("//")).join("\n"))); }
 check("言い方：「絶対」と言い切らない", !/絶対に安全|絶対に来ない|必ず上陸/.test(gameOwn(html) + gen + readme));
-{ const howto = (html.match(/<dialog id="howto"[\s\S]*?<\/dialog>/) || [""])[0], ab = (html.match(/function about\(\)[\s\S]*?\n}/) || [""])[0], dis = (t) => /その年の極大の時刻/.test(t) && /最新の情報で確かめて/.test(t);
-  check("言い方：遊び方・「このゲームについて」・README のどれにも、その年の極大の時刻や見える数の予想は最新の情報で確かめることがある", dis(howto) && dis(ab) && dis(readme), `遊び方 ${dis(howto)}・について ${dis(ab)}・README ${dis(readme)}`); }
+{ const howto = (html.match(/<dialog id="howto"[\s\S]*?<\/dialog>/) || [""])[0], ab = (html.match(/function about\(\)[\s\S]*?\n}/) || [""])[0], dis = (t) => /その年の極大の時刻/.test(t) && /見える数の予想/.test(t) && /最新の情報で確かめて/.test(t) && !/見込み|予想されます|今年は|[0-9]+個(ほど)?見え/.test(t);
+  check("言い方：遊び方・「このゲームについて」・README のどれにも、その年の極大の時刻や見える数の予想は出さず最新の情報で確かめることがあり、その年の予報（見込み・今年は・N個見える）を書かない（CodeRabbit #1）", dis(howto) && dis(ab) && dis(readme), `遊び方 ${dis(howto)}・について ${dis(ab)}・README ${dis(readme)}`); }
 check("写し元（日食月食よみ）の言葉が残っていない（game-dev.md A 手順5）", !/日食|月食|皆既|金環|本影|半影|中心食|暦計算室|こよみ用語|並び・影|shoku-yomi|ngs-|NGS/.test(gameOwn(html).replace(/<!-- a11y:begin[\s\S]*?a11y:end -->/, "").replace(/<!-- store:begin[\s\S]*?store:end -->/, "") + gen + readme));
 check("画面にお笑いの言葉を入れない（本物っぽく）", !/お笑い|ギャグ|ツッコミ|なんでやねん|（うそ）/.test(html + gen));
 check("引き継ぎ：transfer.js をゲームの script より前に、このゲームの記録のキー（記録・文字・復習）だけで読む・depth.js も前に読む", /<script src="transfer\.js" data-game="ryusei-yomi" data-keys="rsy-v1,rsy-fs,rsy-depth"><\/script>\s*<script src="depth\.js" data-game="ryusei-yomi" data-key="rsy-depth"><\/script>\s*<\/head>/.test(html) && html.indexOf('src="transfer.js"') < html.indexOf('src="data.js"') && /data-hk/.test(html) && existsSync(path.join(root, "transfer.js")));

@@ -36,6 +36,8 @@
     thatcher: "4月こと座流星群の母天体は、サッチャー彗星です（国立天文台「主な流星群」）。",
     shoka: "ふたご座流星群の母天体は小惑星フェートン（国立天文台）、しぶんぎ座流星群のもとは小惑星2003 EH1です（NASA）。",
   };
+  // 2段目のわけの出典（1段目の出典に足して出す。CodeRabbit ryusei-yomi #1）
+  const GSRC = { halley: ["shuyo"], swift: ["per"], thatcher: ["shuyo"], shoka: ["gem", "nasa"] };
   const GK = Object.keys(GROUPS);
   const GOF = { 0: "shoka", 1: "thatcher", 2: "halley", 3: "swift", 4: "halley", 5: "shoka" };
 
@@ -161,7 +163,7 @@
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
     const p = k.make(rng(seedOf(tag)), k.lv);
-    return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: k.grp ? GRP_WHY[k.grp] : "", src: k.src.map((s) => SRC[s]), ...p };
+    return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: k.grp ? GRP_WHY[k.grp] : "", src: [...new Set([...k.src, ...(k.grp ? GSRC[k.grp] : [])])].map((s) => SRC[s]), ...p };
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.opts.slice().sort().join("/")}`;
 
@@ -174,6 +176,6 @@
     return h.map((id, i) => `${id}|${date}:h${i}`);
   }
 
-  const RSY = { KINDS, BY, GROUPS, GRP_WHY, LV, SRC, TERMS, ORGS: TERMS, PAIR, MEDIA, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };
+  const RSY = { KINDS, BY, GROUPS, GRP_WHY, GSRC, LV, SRC, TERMS, ORGS: TERMS, PAIR, MEDIA, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };
   if (typeof module !== "undefined" && module.exports) module.exports = RSY; else root.RSY = RSY;
 })(typeof self !== "undefined" ? self : this);
