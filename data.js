@@ -50,6 +50,20 @@
   // part:pickN:begin（shared-workflows の template/parts/data/pickN.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function pickN(R, a, n) { return shuffle(R, a).slice(0, n); }
   // part:pickN:end
+  // part:wrongByRank:begin（shared-workflows の template/parts/data/wrongByRank.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function wrongByRank(R, ans, pool, n) { const u = [...new Set(pool)].filter((v) => v !== ans), lo = u.filter((v) => v < ans), hi = u.filter((v) => v > ans); if (lo.length + hi.length < n) return pickN(R, u, n); const a = Math.max(0, n - hi.length), b = Math.min(n, lo.length), r = a + Math.floor(R() * (b - a + 1)); return [...pickN(R, lo, r), ...pickN(R, hi, n - r)]; }
+  // part:wrongByRank:end
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // 数の選び肢は、2026-12-24 以降の日と練習だけ「正解より小さい選び肢の数」をどれも同じ割合にする（正解がいつも大きさの真ん中、をなくす。過去の日の問題は変えない）
+  let FRESH = false;
+  const numOf = (o) => { const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return ms && ms.length === 1 ? parseFloat(ms[0]) * (ms[0].endsWith("万") ? 1e4 : 1) : NaN; };
+  function wrongOf(R, ans, ws, n) {
+    const u = [...new Set(ws)].filter((x) => x !== ans), byNum = new Map(u.map((x) => [numOf(x), x]));
+    if (!FRESH || typeof ans !== "string" || !Number.isFinite(numOf(ans)) || byNum.has(NaN) || byNum.size !== u.length || byNum.size < n || byNum.has(numOf(ans))) return pickN(R, ws, n);
+    return wrongByRank(R, numOf(ans), [...byNum.keys()], n).map((v) => byNum.get(v));
+  }
   const MEDIA = { jiki: "時期", hoshaten: "放射点・名前", bo: "もとの天体", tokucho: "特徴", fact: "流星・流星群の決まり" };
 
   // 言葉の選び肢：やさしいは3つ、ふつう・むずかしいは4つ。むずかしいはまぎらわしい相手（PAIR）を必ず入れる
@@ -72,13 +86,14 @@
   const Q = (c) => [`${c}。これは？`, `「${c}」。どれ？`, `${c}。当てはまるのは？`, `${c}。何という？`];
 
   // 決まりの問題。ans：答え、ws：まちがいの選び肢の候補（やさしいは2つ、ほかは3つ使う）、sit：問いの言い方、s：出典
-  function fact(sit, ans, ws) {
+  // more：数の選び肢で、正解が大きさの真ん中ばかりにならないよう足した候補（2026-12-24 以降の日と練習だけ使う。過去の日の問題は変えない）
+  function fact(sit, ans, ws, more = []) {
     return (R, lv) => {
-      const si = ri(R, 0, sit.length - 1), ds = pickN(R, ws, lv === 0 ? 2 : 3);
-      return { type: "fact", media: MEDIA.fact, q: sit[si], opts: shuffle(R, [ans, ...ds]), ans, rev: false, v: `${si}:${ds.map((d) => ws.indexOf(d)).join(".")}` };
+      const all = FRESH ? ws.concat(more) : ws, si = ri(R, 0, sit.length - 1), ds = wrongOf(R, ans, all, lv === 0 ? 2 : 3);
+      return { type: "fact", media: MEDIA.fact, q: sit[si], opts: shuffle(R, [ans, ...ds]), ans, rev: false, v: `${si}:${ds.map((d) => all.indexOf(d)).join(".")}` };
     };
   }
-  const F = (id, lv, s, name, look, key, why, sit, ans, ws) => ({ id, lv, a: -1, ans, grp: null, col: "fact", name, look, key, why, src: [s], make: fact(sit, ans, ws) });
+  const F = (id, lv, s, name, look, key, why, sit, ans, ws, more) => ({ id, lv, a: -1, ans, grp: null, col: "fact", name, look, key, why, src: [s], make: fact(sit, ans, ws, more) });
   const SN = "国立天文台「主な流星群」では、", PN = "国立天文台の解説資料では、", NN = "NASA のページでは、";
 
   const KINDS = [
@@ -113,10 +128,10 @@
       ["「三大流星群」に入るのは、どれ？", "次のうち、三大流星群のひとつは？", "三大流星群に数えられるのは？"], "ふたご座流星群", ["オリオン座流星群", "しし座流星群", "4月こと座流星群", "みずがめ座η流星群", "おうし座南流星群"]),
     F("chiri", 1, "gem", "流星のもとはチリ", "とても小さな粒です。", "流星は、宇宙のチリの粒が大気に飛び込み、光を放つ現象です。",
       PN + "直径1ミリメートルから数センチメートル程度のチリの粒が大気に飛び込み、光を放つ現象を流星としています。",
-      ["流星は、宇宙空間の何が大気に飛び込んで光る？", "流星のもとになるのは？", "流れ星として光るのは、何が大気に入ったもの？"], "チリ（塵）の粒", ["遠くの恒星", "雲の水滴", "雷の光", "人工の明かり", "月の光"]),
+      ["流星は、宇宙空間の何が大気に飛び込んで光る？", "流星のもとになるのは？", "流れ星として光るのは、何が大気に入ったもの？"], "チリ（塵）の粒", ["遠くの恒星", "雲の水滴", "雷の光", "人工の明かり", "月の光"], ["大気中の水蒸気のかたまり","地球から出た火山の灰のすべて","太陽から飛んでくる光の粒"]),
     F("hoshaten", 1, "per", "放射点には何も無い", "考えの上の点です。", "放射点は概念上のもので、その位置に何かが見えるわけではありません。",
       PN + "放射点は概念上のものなので、目で見てその位置に何かが見えるわけではないとしています。",
-      ["放射点の位置には、何が見える？", "流星群の放射点を見ると、そこには？", "放射点に目を向けると、何がある？"], "何も見えない（考えの上の点）", ["明るい星が1つ", "母天体の彗星", "赤く光る点", "月"]),
+      ["放射点の位置には、何が見える？", "流星群の放射点を見ると、そこには？", "放射点に目を向けると、何がある？"], "何も見えない（考えの上の点）", ["明るい星が1つ", "母天体の彗星", "赤く光る点", "月"], ["その流星群の母天体がはっきり見える","いちばん明るい星が1つ光っている","赤くぼんやり光る小さな点が見える"]),
     F("jikan", 1, "gem", "深夜から未明が見ごろ", "放射点が高くなるころです。", "放射点の高度が高くなる深夜から未明に、流星が多く見られます。",
       PN + "ふたご座流星群は、放射点の高度が高くなる深夜から未明の時間帯に流星が多く見られるとしています。",
       ["ふたご座流星群が多く見られるのは、一夜のうちいつ？", "ふたご座流星群の見ごろの時間帯は？", "一晩のうち、ふたご座流星群がよく流れるのは？"], "深夜から未明", ["日の入りの直後", "夕方の早い時間", "正午ごろ", "朝の9時ごろ"]),
@@ -146,7 +161,7 @@
       ["小さなものまで含めると、流星群は1年に何個ほど確認されている？", "確認されている流星群の数は、年間でどれくらい？", "流星群は、小規模なものも入れると年にいくつ？"], "100個以上", ["3個", "10個ほど", "30個ほど", "1万個以上"]),
     F("shikumi", 2, "per", "チリの通り道と交わる", "母天体の軌道に沿ってチリが並びます。", "母天体が出したチリは軌道に沿って広がり、地球の軌道と交わると流星群になります。",
       PN + "母天体から放出されたチリの集団が軌道に沿って分布し、地球の軌道と交差すると流星群になるとしています。",
-      ["流星群が起こるのは、地球がどうなるとき？", "流星群になるのは、地球が何と交わるとき？", "毎年同じころに流星群が見られるわけは？"], "母天体のチリの通り道と交わるとき", ["月の影に入るとき", "太陽にいちばん近づくとき", "彗星が地球にぶつかるとき", "星座が真上に来るとき"]),
+      ["流星群が起こるのは、地球がどうなるとき？", "流星群になるのは、地球が何と交わるとき？", "毎年同じころに流星群が見られるわけは？"], "母天体のチリの通り道と交わるとき", ["月の影に入るとき", "太陽にいちばん近づくとき", "彗星が地球にぶつかるとき", "星座が真上に来るとき"], ["月が地球と太陽のあいだに入って影を作るとき","太陽の黒点がふだんより増えて強い風がふくとき","地球が太陽からいちばん遠い場所を通るとき"]),
   ];
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
   const kindsOf = (lv) => KINDS.filter((k) => k.lv === lv).map((k) => k.id);
@@ -162,6 +177,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
+    FRESH = freshTag(tag, "2026-12-24");
     const p = k.make(rng(seedOf(tag)), k.lv);
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: k.grp ? GRP_WHY[k.grp] : "", src: [...new Set([...k.src, ...(k.grp ? GSRC[k.grp] : [])])].map((s) => SRC[s]), ...p };
   }
